@@ -107,8 +107,8 @@ curl -H "Authorization: Bearer $NTFY_TOKEN" -d "smoke test" https://ntfy.sh/my-t
 
 ```bash
 NTFY_TOPICS=my-test-topic claude --model haiku \
-  --dangerously-load-development-channels plugin:ntfy-channel@ntfy-local \
-  --settings '{"enabledPlugins":{"ntfy-channel@ntfy-local":true}}'
+  --dangerously-load-development-channels plugin:ntfy-channel@ntfy-channel-marketplace \
+  --settings '{"enabledPlugins":{"ntfy-channel@ntfy-channel-marketplace":true}}'
 # dismiss the dev-channels warning (Enter), then publish; expect `← ntfy: …`
 ```
 

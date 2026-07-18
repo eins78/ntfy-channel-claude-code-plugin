@@ -11,17 +11,15 @@ wire real sources into it. For the exhaustive config reference see
 
 ```bash
 claude plugin marketplace add eins78/ntfy-channel-claude-code-plugin
-claude plugin install ntfy-channel@ntfy-local
+claude plugin install ntfy-channel@ntfy-channel-marketplace
 ```
-
-`ntfy-local` is the marketplace identifier declared in this repo's
-`.claude-plugin/marketplace.json`.
 
 ### 2. Configure
 
-Create `~/.claude/channels/ntfy/config.json` and store your token — see
-[configuration.md](configuration.md). At minimum you need a `baseUrl`, at least
-one topic, and a reachable token.
+Create `~/.claude/channels/ntfy/config.json` — see
+[configuration.md](configuration.md). At minimum you need a `baseUrl` and at
+least one topic; a token is only needed for private/authenticated servers
+(public ntfy.sh needs none).
 
 ### 3. Load it (two requirements)
 
@@ -32,7 +30,7 @@ redundant:
 1. **Enable the plugin** so its MCP server spawns:
 
    ```bash
-   --settings '{"enabledPlugins":{"ntfy-channel@ntfy-local":true}}'
+   --settings '{"enabledPlugins":{"ntfy-channel@ntfy-channel-marketplace":true}}'
    ```
 
    (or set `enabledPlugins` in your settings file so you don't repeat it).
@@ -40,15 +38,15 @@ redundant:
 2. **Authorize channel injection** with the development-channels flag:
 
    ```bash
-   --dangerously-load-development-channels plugin:ntfy-channel@ntfy-local
+   --dangerously-load-development-channels plugin:ntfy-channel@ntfy-channel-marketplace
    ```
 
 Full example:
 
 ```bash
 claude \
-  --settings '{"enabledPlugins":{"ntfy-channel@ntfy-local":true}}' \
-  --dangerously-load-development-channels plugin:ntfy-channel@ntfy-local
+  --settings '{"enabledPlugins":{"ntfy-channel@ntfy-channel-marketplace":true}}' \
+  --dangerously-load-development-channels plugin:ntfy-channel@ntfy-channel-marketplace
 ```
 
 ### 4. Dismiss the dev-channels warning

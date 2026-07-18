@@ -29,22 +29,19 @@ Add the marketplace and install the plugin:
 
 ```bash
 claude plugin marketplace add eins78/ntfy-channel-claude-code-plugin
-claude plugin install ntfy-channel@ntfy-local
+claude plugin install ntfy-channel@ntfy-channel-marketplace
 ```
-
-> `ntfy-local` is the marketplace identifier declared in this repo's
-> `.claude-plugin/marketplace.json`.
 
 Because a self-built channel is **not** on Anthropic's curated channel
 allowlist, loading it takes two things on the `claude` invocation — they are
 complementary, not redundant:
 
 1. **Enable the plugin** so its MCP server spawns (via `enabledPlugins` in your
-   settings, or e.g. `--settings '{"enabledPlugins":{"ntfy-channel@ntfy-local":true}}'`).
+   settings, or e.g. `--settings '{"enabledPlugins":{"ntfy-channel@ntfy-channel-marketplace":true}}'`).
 2. **Authorize channel injection** with the development-channels flag:
 
    ```bash
-   claude --dangerously-load-development-channels plugin:ntfy-channel@ntfy-local
+   claude --dangerously-load-development-channels plugin:ntfy-channel@ntfy-channel-marketplace
    ```
 
 The dev flag shows a full-screen warning once per session start; the safe
@@ -180,7 +177,7 @@ validate subscribe/dedup/state behavior — see
 ## Repository layout
 
 ```
-.claude-plugin/marketplace.json   # marketplace "ntfy-local" → plugin source ./plugin
+.claude-plugin/marketplace.json   # marketplace "ntfy-channel-marketplace" → plugin source ./plugin
 plugin/                           # the plugin itself
   ├── .claude-plugin/plugin.json
   ├── .mcp.json  package.json  tsconfig.json  bun.lock
