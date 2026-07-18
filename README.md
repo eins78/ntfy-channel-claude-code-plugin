@@ -21,7 +21,7 @@ plugin/                           # the plugin (see plugin/README.md for everyth
 ## Quick start
 
 ```bash
-claude plugin marketplace add ~/CODE/ntfy-channel
+claude plugin marketplace add ~/CODE/ntfy-channel-claude-code-plugin
 claude plugin install ntfy-channel@ntfy-local
 ```
 

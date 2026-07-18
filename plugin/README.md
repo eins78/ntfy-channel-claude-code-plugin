@@ -52,8 +52,8 @@ This plugin ships from a **private** repo via a local marketplace named
 `ntfy-local` (declared in the repo-root `.claude-plugin/marketplace.json`):
 
 ```bash
-git clone https://github.com/eins78/ntfy-channel.git ~/CODE/ntfy-channel
-claude plugin marketplace add ~/CODE/ntfy-channel
+git clone https://github.com/eins78/ntfy-channel-claude-code-plugin.git ~/CODE/ntfy-channel-claude-code-plugin
+claude plugin marketplace add ~/CODE/ntfy-channel-claude-code-plugin
 claude plugin install ntfy-channel@ntfy-local
 ```
 
