@@ -1,10 +1,10 @@
 {
-  "name": "ntfy-local",
+  "name": "ntfy-channel-marketplace",
   "owner": {
     "name": "eins78"
   },
   "metadata": {
-    "description": "Local marketplace hosting the private ntfy-channel plugin for Claude Code. Installed via `claude plugin install ntfy-channel@ntfy-local` from the local clone; loaded with --dangerously-load-development-channels."
+    "description": "Marketplace hosting the ntfy-channel plugin for Claude Code. Add this repo as a marketplace, then `claude plugin install ntfy-channel@ntfy-channel-marketplace`; load with --dangerously-load-development-channels."
   },
   "plugins": [
     {
