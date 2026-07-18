@@ -1,0 +1,6 @@
+{
+  "name": "ntfy-channel",
+  "description": "ntfy channel for Claude Code — subscribes to ntfy topics and injects new messages into the session as <channel source=\"ntfy\"> events. One-way (alerts in, no reply tool).",
+  "version": "0.1.0",
+  "keywords": ["ntfy", "channel", "mcp", "alerts", "grafana"]
+}

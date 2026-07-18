@@ -1,0 +1,18 @@
+{
+  "name": "ntfy-local",
+  "owner": {
+    "name": "eins78"
+  },
+  "metadata": {
+    "description": "Local marketplace hosting the private ntfy-channel plugin for Claude Code. Installed via `claude plugin install ntfy-channel@ntfy-local` from the local clone; loaded with --dangerously-load-development-channels."
+  },
+  "plugins": [
+    {
+      "name": "ntfy-channel",
+      "source": "./plugin",
+      "description": "ntfy channel for Claude Code — subscribes to ntfy topics and injects new messages into the session as <channel source=\"ntfy\"> events. One-way alerts (Grafana etc.).",
+      "version": "0.1.0",
+      "author": { "name": "Max Albrecht", "email": "1@178.is" }
+    }
+  ]
+}
