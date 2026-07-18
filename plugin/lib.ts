@@ -18,6 +18,13 @@ export function backoffDelayMs(attempt: number): number {
   return Math.min(1000 * Math.max(attempt, 1), 30000)
 }
 
+/** Request headers for the ntfy stream. Sends Authorization only when a token is
+ *  configured — so a default install works unauthenticated against public
+ *  ntfy.sh, while private/self-hosted servers still authenticate. */
+export function authHeaders(token: string | null): Record<string, string> {
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 export function sanitize(s: string): string {
   return s.replace(/[<>[\]\r\n;]/g, '_')
 }

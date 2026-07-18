@@ -77,12 +77,16 @@ repo; keep the directory `chmod 700`):
   has no per-sender identity, so the trust boundary is "who can publish to an
   allowlisted topic on your ntfy server."
 - **`tokenKeychainAccount`** — the OS keychain account holding your ntfy
-  access token (default `ntfy-token`). Token resolution at startup:
+  access token (default `ntfy-token`). **A token is optional**: public ntfy.sh
+  topics need none, so a default install works out of the box; private or
+  self-hosted servers require one. Token resolution at startup:
   1. `NTFY_TOKEN` environment variable, if set;
-  2. otherwise the OS keychain (macOS: `security find-generic-password -a <account> -w`).
+  2. otherwise the OS keychain (macOS: `security find-generic-password -a <account> -w`);
+  3. otherwise **no token** — connect unauthenticated (fine for public ntfy.sh).
 
-  The token is read at runtime and **never written to any file**. To store it
-  on macOS:
+  When set, the token is sent as `Authorization: Bearer <token>`; when absent,
+  no auth header is sent. It's read at runtime and **never written to any
+  file**. To store it on macOS:
 
   ```bash
   security add-generic-password -a ntfy-token -s "ntfy access token" -w <your-token>

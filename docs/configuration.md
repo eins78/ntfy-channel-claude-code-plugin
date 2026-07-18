@@ -67,17 +67,42 @@ testing or for running the standalone poller without touching your config file.
 
 ## Token & authentication
 
-**A token is currently required.** The server reads it at startup and **exits
-with an error if it can't find one** — there is no tokenless mode today, even
-for public ntfy.sh topics that would technically allow anonymous subscription.
+**A token is optional.** Whether you need one depends on your server:
+
+- **Public ntfy.sh (the default) — no token needed.** Public topics allow
+  anonymous subscription, so an out-of-the-box install works with no token
+  configured. The server connects unauthenticated and logs a one-line notice.
+- **Private / self-hosted / authenticated servers — token required.** If your
+  server enforces access control, you must supply a token or the subscription
+  will be rejected (e.g. HTTP 401/403).
+
+When a token *is* configured, it's sent as `Authorization: Bearer <token>` on
+the streaming request; when none is found, no `Authorization` header is sent.
 
 Resolution order at startup:
 
 1. **`NTFY_TOKEN`** environment variable, if set — used directly.
 2. Otherwise, the **OS keychain** account named by `tokenKeychainAccount`
    (macOS only): `security find-generic-password -a <account> -w`.
+3. Otherwise, **no token** — connect unauthenticated (fine for public ntfy.sh).
 
 The token is read at runtime and **never written to any file** by this plugin.
+
+### Example: public ntfy.sh (no token)
+
+```json
+{ "baseUrl": "https://ntfy.sh", "topics": ["alerts"] }
+```
+
+Nothing else to configure — subscribe a public topic and publish to it.
+
+### Example: private / self-hosted (token required)
+
+```json
+{ "baseUrl": "https://ntfy.example.com", "tokenKeychainAccount": "ntfy-token", "topics": ["alerts"] }
+```
+
+…with the token stored in the keychain (below) or provided via `NTFY_TOKEN`.
 
 ### Getting an ntfy access token
 

@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import {
-  toChannelEvent, isSeen, nextState, backoffDelayMs,
+  toChannelEvent, isSeen, nextState, backoffDelayMs, authHeaders,
   parseNtfyLine, parseConfigFile, parseState, resolveConfig,
   type NtfyMessage, type State, type NtfyConfig,
 } from './lib.ts'
@@ -37,13 +37,17 @@ function loadConfig(): NtfyConfig {
   return cfg
 }
 
-function loadToken(account: string): string {
+/** Resolve the ntfy token, or null when none is configured. A token is OPTIONAL:
+ *  public ntfy.sh topics need no auth, so a missing token is not fatal — we just
+ *  connect unauthenticated. Private/self-hosted servers require one (set
+ *  NTFY_TOKEN or store it under the configured keychain account). */
+function loadToken(account: string): string | null {
   if (process.env.NTFY_TOKEN) return process.env.NTFY_TOKEN
   const r = Bun.spawnSync(['security', 'find-generic-password', '-a', account, '-w'])
   const token = r.stdout.toString().trim()
   if (r.exitCode !== 0 || !token) {
-    process.stderr.write(`ntfy channel: token not found (keychain account: ${account}, or set NTFY_TOKEN)\n`)
-    process.exit(1)
+    process.stderr.write(`ntfy channel: no token (keychain account: ${account}); connecting unauthenticated — fine for public ntfy.sh, set NTFY_TOKEN for private/self-hosted servers\n`)
+    return null
   }
   return token
 }
@@ -122,7 +126,7 @@ async function subscribe(): Promise<void> {
   for (let attempt = 1; !shuttingDown; attempt++) {
     const url = `${config.baseUrl}/${topics}/json?since=${state.since}`
     try {
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      const res = await fetch(url, { headers: authHeaders(token) })
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
       process.stderr.write(`ntfy channel: subscribed to ${topics} (since=${state.since})\n`)
       // res.body is typed ReadableStream<any> by Bun; assert the byte type once at

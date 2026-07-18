@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'bun:test'
 import {
   toChannelEvent, sanitize, nextState, isSeen,
-  parseNtfyLine, parseConfigFile, parseState, resolveConfig, backoffDelayMs,
+  parseNtfyLine, parseConfigFile, parseState, resolveConfig, backoffDelayMs, authHeaders,
   type NtfyMessage, type State,
 } from './lib.ts'
 
@@ -157,6 +157,18 @@ describe('resolveConfig', () => {
   })
   test('unset env topics fall through to file', () => {
     expect(resolveConfig({}, { topics: ['fromFile'] }).topics).toEqual(['fromFile'])
+  })
+})
+
+describe('authHeaders', () => {
+  test('sends Authorization when a token is set', () => {
+    expect(authHeaders('tk_secret')).toEqual({ Authorization: 'Bearer tk_secret' })
+  })
+  test('no token (null) → no Authorization header (public ntfy.sh path)', () => {
+    expect(authHeaders(null)).toEqual({})
+  })
+  test('empty-string token is treated as no token', () => {
+    expect(authHeaders('')).toEqual({})
   })
 })
 
