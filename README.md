@@ -32,9 +32,17 @@ claude plugin marketplace add eins78/ntfy-channel-claude-code-plugin
 claude plugin install ntfy-channel@ntfy-channel-marketplace
 ```
 
+> **Heads-up — Claude Code channels are in research preview.** While the
+> feature is in preview, *no* third-party channel is on Anthropic's curated
+> allowlist, so **every** self-distributed channel plugin — not just this one —
+> needs the `--dangerously-load-development-channels` flag to load. The flag
+> reflects the preview state of the channels feature, not anything unsafe about
+> ntfy-channel specifically (the server is a handful of readable files in this
+> repo). Expect the requirement to relax once channels graduate from preview.
+
 Because a self-built channel is **not** on Anthropic's curated channel
-allowlist, loading it takes two things on the `claude` invocation — they are
-complementary, not redundant:
+allowlist, loading it takes two complementary (not redundant) things on the
+`claude` invocation:
 
 1. **Enable the plugin** so its MCP server spawns (via `enabledPlugins` in your
    settings, or e.g. `--settings '{"enabledPlugins":{"ntfy-channel@ntfy-channel-marketplace":true}}'`).
@@ -47,6 +55,13 @@ complementary, not redundant:
 The dev flag shows a full-screen warning once per session start; the safe
 option is preselected, so a single `Enter` dismisses it. Headless `-p` sessions
 show no dialog.
+
+**Dropping the flag (Team/Enterprise orgs).** If your organization runs Claude
+Code with managed settings, an admin can add this plugin to
+`allowedChannelPlugins`; members then load it with a plain
+`--channels plugin:ntfy-channel@ntfy-channel-marketplace` — no dev flag needed.
+See [Anthropic's channel docs](https://code.claude.com/docs/en/channels) for the
+allowlist format.
 
 **Requirements:** [Bun](https://bun.sh) (the server runs directly on Bun, no
 build step).

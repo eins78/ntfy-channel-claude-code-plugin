@@ -23,6 +23,14 @@ least one topic; a token is only needed for private/authenticated servers
 
 ### 3. Load it (two requirements)
 
+> **Channels are in research preview.** During the preview no third-party
+> channel is on Anthropic's curated allowlist, so **every** self-distributed
+> channel plugin (not just this one) needs `--dangerously-load-development-channels`.
+> It's the preview state of the channels feature, not a red flag about this
+> plugin — and it should relax once channels leave preview. Team/Enterprise orgs
+> can drop the flag today by adding the plugin to `allowedChannelPlugins` in
+> managed settings.
+
 A self-built channel is **not** on Anthropic's curated allowlist, so loading it
 takes two things on the `claude` invocation — they are complementary, not
 redundant:
