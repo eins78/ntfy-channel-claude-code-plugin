@@ -60,12 +60,21 @@ function isStringArray(x: unknown): x is string[] {
   return Array.isArray(x) && x.every((e: unknown) => typeof e === 'string')
 }
 
+/** The last second a JS Date can hold (8.64e15 ms). */
+const MAX_DATE_SECONDS = 8_640_000_000_000
+
+/** ntfy's `time` is whole unix seconds. Anything else could not be formatted as
+ *  `ts` and would not be a watermark ntfy's `since=` accepts. */
+function isUnixSeconds(x: unknown): x is number {
+  return Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= MAX_DATE_SECONDS
+}
+
 /** Structural guard for a raw ntfy stream object. Validates required fields and,
  *  when present, the optional ones — so downstream code can trust the shape. */
 export function isNtfyMessage(x: unknown): x is NtfyMessage {
   if (typeof x !== 'object' || x === null) return false
   if (!('id' in x && typeof x.id === 'string')) return false
-  if (!('time' in x && typeof x.time === 'number')) return false
+  if (!('time' in x && isUnixSeconds(x.time))) return false
   if (!('event' in x && typeof x.event === 'string')) return false
   if (!('topic' in x && typeof x.topic === 'string')) return false
   if (!('message' in x && typeof x.message === 'string')) return false

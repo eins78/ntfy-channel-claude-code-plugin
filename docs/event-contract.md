@@ -41,7 +41,8 @@ The relevant fields of a message event are:
 
 Only events with `event: "message"` are injected — `open`, `keepalive`, and
 other control frames are ignored. Only topics in your configured allowlist pass
-(see [configuration.md](configuration.md)).
+(see [configuration.md](configuration.md)). A frame with a missing or
+mistyped field is dropped; `time` must be whole unix seconds.
 
 ## Content mapping
 
