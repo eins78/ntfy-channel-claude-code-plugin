@@ -119,6 +119,14 @@ NTFY_TOPICS=my-test-topic claude --model haiku \
 **Unit tests** (pure logic): `cd plugin && bun test` ·
 **Typecheck:** `bunx tsc --noEmit`
 
+**Property tests** (`stream.property.test.ts`, [fast-check](https://fast-check.dev/)):
+generated ntfy JSON lines through `classifyLine` and through `consumeStream`
+with a fake stream (no network): nothing throws, chunking does not matter, only
+allowlisted topics pass, title and tags stay in place, and dedup follows the
+watermark rule over restarts and reconnects. They run in `bun test`; for a
+long run use `FC_RUNS=10000 bun test`, and `FC_STATS=1` prints what the
+generators produce.
+
 ## Design notes
 
 Modeled on the official telegram channel plugin's notification contract and
