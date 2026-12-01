@@ -70,10 +70,12 @@ always there.
 ## Sanitization
 
 `title` and `tags` are sanitized before injection: any of the characters
-`< > [ ] ; \r \n` are replaced with `_`. This prevents a crafted message from:
+`< > [ ] ; \r \n` are replaced with `_`, and in `tags` (an attribute value)
+also `"`. This prevents a crafted message from:
 
 - breaking out of the channel tag or its attributes (`<`, `>`, `[`, `]`),
-- forging a second meta entry or terminating an attribute early (`;`),
+- forging a second meta entry or terminating an attribute early (`;`, and
+  `"` in `tags`),
 - injecting extra lines into the attribute region (`\r`, `\n`).
 
 The **message body** is *not* character-sanitized — it's the payload the agent

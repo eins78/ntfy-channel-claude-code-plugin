@@ -83,7 +83,8 @@ and the untrusted-content contract — is the plugin's public "API" and is
 documented in full in [../docs/event-contract.md](../docs/event-contract.md).
 
 Implementation-side: `toChannelEvent()` in `lib.ts` builds the `{content, meta}`
-pair; `sanitize()` strips `[<>\[\]\r\n;]` from title and tags; the server's
+pair; `sanitize()` strips `[<>\[\]\r\n;]` from title and tags, and
+`sanitizeAttribute()` also `"` from tags; the server's
 `instructions` (in `server.ts`) carry the one-way/untrusted contract into
 Claude's system prompt.
 

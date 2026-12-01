@@ -29,6 +29,12 @@ export function sanitize(s: string): string {
   return s.replace(/[<>[\]\r\n;]/g, '_')
 }
 
+/** For a value that becomes a tag attribute (written inside double quotes):
+ *  also replaces `"`, which would end the value early. */
+export function sanitizeAttribute(s: string): string {
+  return sanitize(s).replaceAll('"', '_')
+}
+
 export function toChannelEvent(m: NtfyMessage): ChannelEvent {
   const title = m.title ? sanitize(m.title) : undefined
   return {
@@ -38,7 +44,7 @@ export function toChannelEvent(m: NtfyMessage): ChannelEvent {
       id: m.id,
       ts: new Date(m.time * 1000).toISOString(),
       ...(m.priority != null ? { priority: String(m.priority) } : {}),
-      ...(m.tags?.length ? { tags: sanitize(m.tags.join(',')) } : {}),
+      ...(m.tags?.length ? { tags: sanitizeAttribute(m.tags.join(',')) } : {}),
     },
   }
 }
