@@ -13,9 +13,9 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import {
-  toChannelEvent, isSeen, nextState, backoffDelayMs, authHeaders,
-  parseNtfyLine, parseConfigFile, parseState, resolveConfig,
-  type NtfyMessage, type State, type NtfyConfig,
+  backoffDelayMs, authHeaders, consumeStream,
+  parseConfigFile, parseState, resolveConfig,
+  type State, type NtfyConfig,
 } from './lib.ts'
 
 const STATE_DIR = process.env.NTFY_STATE_DIR ?? join(homedir(), '.claude', 'channels', 'ntfy')
@@ -114,13 +114,6 @@ setInterval(() => {
 }, 5000).unref()
 
 // --- subscription loop -------------------------------------------------------
-async function inject(m: NtfyMessage): Promise<void> {
-  const ev = toChannelEvent(m)
-  await mcp.notification({ method: 'notifications/claude/channel', params: ev })
-  state = nextState(state, m)
-  saveState(state)
-}
-
 async function subscribe(): Promise<void> {
   const topics = config.topics.join(',')
   for (let attempt = 1; !shuttingDown; attempt++) {
@@ -131,26 +124,14 @@ async function subscribe(): Promise<void> {
       process.stderr.write(`ntfy channel: subscribed to ${topics} (since=${state.since})\n`)
       // res.body is typed ReadableStream<any> by Bun; assert the byte type once at
       // this I/O boundary so the reader (and each chunk) is Uint8Array, not any.
-      const reader = (res.body as ReadableStream<Uint8Array>).getReader()
-      const decoder = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += decoder.decode(value, { stream: true })
-        let nl: number
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl)
-          buf = buf.slice(nl + 1)
-          const m = parseNtfyLine(line)               // invalid JSON / keep_alive / open → null
-          if (m === null) continue
-          if (m.event !== 'message') continue          // non-message frames
-          if (!topicSet.has(m.topic)) continue         // allowlist gate
-          if (isSeen(state, m)) continue               // watermark dedup
-          attempt = 0                                  // healthy stream — reset backoff
-          await inject(m)
-        }
-      }
+      // Line splitting, the allowlist gate and watermark dedup live in lib.ts
+      // (consumeStream / classifyLine); this callback does the I/O per event.
+      await consumeStream(res.body as ReadableStream<Uint8Array>, topicSet, () => state, async ({ event, next }) => {
+        attempt = 0                                    // healthy stream — reset backoff
+        await mcp.notification({ method: 'notifications/claude/channel', params: event })
+        state = next
+        saveState(state)
+      })
       throw new Error('stream ended')
     } catch (err) {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- shuttingDown is mutated asynchronously by signal handlers / the ppid watchdog

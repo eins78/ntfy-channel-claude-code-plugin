@@ -34,9 +34,12 @@ attribute distinguishes them.
 
 Code layout:
 
-- `lib.ts` — pure logic, no I/O: event mapping, sanitization, watermark math.
-- `server.ts` — config/token/state loading, MCP wiring, subscription loop,
-  lifecycle handling.
+- `lib.ts` — pure logic, no I/O: event mapping, sanitization, watermark math,
+  and the stream path (`consumeStream` splits the stream into lines,
+  `classifyLine` applies the allowlist gate and dedup); the caller passes in the
+  stream and the per-event side effects.
+- `server.ts` — config/token/state loading, MCP wiring, subscription loop
+  (fetch, reconnect, send and persist each event), lifecycle handling.
 - `server.test.ts` — unit tests for the pure logic.
 
 ## Loading & configuration

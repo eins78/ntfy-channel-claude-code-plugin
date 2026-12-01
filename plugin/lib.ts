@@ -96,6 +96,53 @@ export function parseNtfyLine(line: string): NtfyMessage | null {
   return isNtfyMessage(parsed) ? parsed : null
 }
 
+// --- stream path (untrusted input; no I/O of its own) --------------------------
+
+/** What the server does with one line of the ntfy stream. */
+export type LineOutcome =
+  | { kind: 'drop'; reason: 'unparsable' | 'not-message' | 'topic' | 'seen' }
+  | { kind: 'inject'; message: NtfyMessage; event: ChannelEvent; next: State }
+export type Accepted = Extract<LineOutcome, { kind: 'inject' }>
+
+/** Decide what happens to one stream line, given the topic allowlist and the
+ *  current watermark state. Pure. */
+export function classifyLine(line: string, topics: ReadonlySet<string>, state: State): LineOutcome {
+  const m = parseNtfyLine(line)                                              // invalid JSON / bad shape
+  if (m === null) return { kind: 'drop', reason: 'unparsable' }
+  if (m.event !== 'message') return { kind: 'drop', reason: 'not-message' }  // open / keepalive / …
+  if (!topics.has(m.topic)) return { kind: 'drop', reason: 'topic' }         // allowlist gate
+  if (isSeen(state, m)) return { kind: 'drop', reason: 'seen' }              // watermark dedup
+  return { kind: 'inject', message: m, event: toChannelEvent(m), next: nextState(state, m) }
+}
+
+/** Read one ntfy JSON stream to its end: split it into lines and pass each line
+ *  the gate accepts to `inject`, in order. The caller owns the stream (the fetch
+ *  body in the server, a fake in tests), the state and the side effects: `inject`
+ *  sends the event, then adopts `next` as the state. Resolves when the stream
+ *  ends; rejects when reading or `inject` fails. */
+export async function consumeStream(
+  body: ReadableStream<Uint8Array>,
+  topics: ReadonlySet<string>,
+  getState: () => State,
+  inject: (accepted: Accepted) => Promise<void>,
+): Promise<void> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return
+    buf += decoder.decode(value, { stream: true })
+    let nl: number
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl)
+      buf = buf.slice(nl + 1)
+      const out = classifyLine(line, topics, getState())
+      if (out.kind === 'inject') await inject(out)
+    }
+  }
+}
+
 /** Extract the known config fields from parsed config.json content, ignoring
  *  anything malformed. Never throws; unknown/invalid input yields an empty config. */
 export function parseConfigFile(raw: string): Partial<NtfyConfig> {
