@@ -77,7 +77,7 @@ const asJson = (a: fc.Arbitrary<string>, wrongWeight = 1) =>
 
 type TimeGen = fc.Arbitrary<string>
 const timeAny: TimeGen = fc.oneof(
-  { arbitrary: fc.integer({ min: NOW - 86_400, max: NOW + 60 }).map(String), weight: 8 },
+  { arbitrary: fc.integer({ min: NOW - 3_700, max: NOW + 600 }).map(String), weight: 8 },
   { arbitrary: edgeNumber, weight: 3 },
   { arbitrary: fc.double({ noNaN: true }).map(d => (Number.isFinite(d) ? String(d) : d > 0 ? '1e999' : '-1e999')), weight: 1 },
   { arbitrary: wrongType, weight: 1 },
@@ -115,10 +115,31 @@ const frame = (time: TimeGen) => {
     })
 }
 
+/** A well-typed message frame near the watermark: only the topic and the
+ *  publisher fields vary (and, rarely, the time). */
+const cleanFrame = (time: TimeGen) =>
+  fc
+    .record({
+      id: fc.stringMatching(/^[A-Za-z0-9]{12}$/),
+      time: fc.oneof({ arbitrary: fc.integer({ min: NOW - 300, max: NOW + 300 }).map(String), weight: 9 }, { arbitrary: time, weight: 1 }),
+      topic: topicValue,
+      message: text,
+      title: fc.option(text, { nil: undefined }),
+      tags: fc.option(fc.array(text, { maxLength: 3 }), { nil: undefined }),
+      priority: fc.option(fc.integer({ min: 1, max: 5 }), { nil: undefined }),
+    })
+    .map(({ id, time: t, topic, message, title, tags, priority }) => obj([
+      ['id', j(id)], ['time', t], ['event', j('message')], ['topic', j(topic)], ['message', j(message)],
+      ...(title !== undefined ? [['title', j(title)] as const] : []),
+      ...(tags !== undefined ? [['tags', j(tags)] as const] : []),
+      ...(priority !== undefined ? [['priority', String(priority)] as const] : []),
+    ]))
+
 /** One line of the stream (no raw "\n" inside). */
 const line = (time: TimeGen) => {
   const f = frame(time)
   return fc.oneof(
+    { arbitrary: cleanFrame(time), weight: 12 },
     { arbitrary: f, weight: 12 },
     { arbitrary: fc.tuple(f, fc.nat()).map(([s, n]) => s.slice(0, n % (s.length + 1))), weight: 2 }, // truncated
     { arbitrary: fc.tuple(f, f, fc.constantFrom('', ' ', ',', '\r')).map(([a, b, sep]) => a + sep + b), weight: 1 }, // two objects on one line
@@ -440,3 +461,24 @@ describe('pinned examples', () => {
     expect(ev.meta.tags?.includes('"')).toBe(false)
   })
 })
+
+// --- what the generators produce (FC_STATS=1 bun test stream.property) -------------
+
+test.if(process.env.FC_STATS === '1')('generator statistics', async () => {
+  const show = (label: string, xs: readonly string[]) => {
+    const c = new Map<string, number>()
+    for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1)
+    const parts = [...c].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${(100 * n / xs.length).toFixed(1)}%`)
+    console.log(`${label}: ${parts.join(', ')}`)
+  }
+  const lines = fc.sample(fc.tuple(line(timeAny), stateArb), 20_000)
+  show('line outcome', lines.map(([l, s]) => { const o = classifyLine(l, ALLOW, s); return o.kind === 'inject' ? 'inject' : o.reason }))
+  const counts: string[] = []
+  for (const [ls, s] of fc.sample(fc.tuple(linesAny, stateArb), 3_000)) {
+    counts.push(String(Math.min((await run(streamText(ls), [], s)).injected.length, 3)))
+  }
+  show('events per stream (3 = 3 or more)', counts)
+  const pub = fc.sample(published, 20_000)
+  show('(c) a tag with a double quote', pub.map(m => String(m.tags?.some(t => t.includes('"')) ?? false)))
+  show('(c) < > or a line break in title or tags', pub.map(m => String(/[<>\r\n]/.test((m.title ?? '') + (m.tags ?? []).join('')))))
+}, TIMEOUT_MS)
