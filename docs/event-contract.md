@@ -51,6 +51,9 @@ mistyped field is dropped; `time` must be whole unix seconds.
 | `title` + `message` | `` `${title}\n${message}` `` — title on the first line, body after |
 | `message` only (no title) | `message` verbatim |
 
+In both cases, text that reads as a channel tag is escaped (see
+[Sanitization](#sanitization)); nothing else in the body changes.
+
 ## Meta fields
 
 The event's attributes. All values are strings; keys are underscore-safe
@@ -78,9 +81,16 @@ also `"`. This prevents a crafted message from:
   `"` in `tags`),
 - injecting extra lines into the attribute region (`\r`, `\n`).
 
-The **message body** is *not* character-sanitized — it's the payload the agent
-is meant to read — which is exactly why the untrusted-content contract below
-matters.
+**Channel tag text** — `<channel` or `</channel` in any letter case, also with
+the full-width `＜` `／` or letters, or with white space or invisible characters
+in between — is escaped with a backslash after its `<` (`<\channel`,
+`<\/channel`), in the content (title and body) and in `tags`. Claude Code
+writes a closing channel tag it finds in content the same way. So the text of
+a message cannot read as the start or end of an event.
+
+Apart from that, the **message body** is *not* character-sanitized — it's the
+payload the agent is meant to read — which is exactly why the untrusted-content
+contract below matters.
 
 ## Untrusted-content contract
 

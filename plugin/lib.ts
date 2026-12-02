@@ -35,16 +35,52 @@ export function sanitizeAttribute(s: string): string {
   return sanitize(s).replaceAll('"', '_')
 }
 
+/** "<" and the characters NFKC folds to it (small and full-width forms). */
+const LESS_THAN = new Set(['<', '\uFE64', '\uFF1C'])
+/** White space and invisible characters, which a reader skips. */
+const IGNORABLE = /[\s\p{Default_Ignorable_Code_Point}\p{Cf}]/gu
+
+/** Whether the text from `from` on reads as `channel` or `/channel`, ignoring
+ *  letter case, compatibility forms (NFKC) and invisible characters. */
+function readsAsChannelName(s: string, from: number): boolean {
+  let seen = ''
+  for (let k = from; k < s.length;) {
+    const ch = String.fromCodePoint(s.codePointAt(k) ?? 0)
+    k += ch.length
+    seen += ch.normalize('NFKC').replace(IGNORABLE, '').toLowerCase()
+    const want = seen.startsWith('/') ? '/channel' : 'channel'
+    if (seen.length >= want.length) return seen.startsWith(want)
+    if (!want.startsWith(seen)) return false
+  }
+  return false
+}
+
+/** Escape text that reads as a channel tag (`<channel`, `</channel`) by putting a
+ *  backslash after its `<`: `<\channel`, `<\/channel`. Claude Code writes a
+ *  closing channel tag found in content the same way. Text already escaped is
+ *  left as it is, so applying this twice changes nothing. */
+export function escapeChannelTags(s: string): string {
+  let out = ''
+  let last = 0
+  for (let i = 0; i < s.length; i++) {
+    if (LESS_THAN.has(s.charAt(i)) && readsAsChannelName(s, i + 1)) {
+      out += `${s.slice(last, i + 1)}\\`
+      last = i + 1
+    }
+  }
+  return out + s.slice(last)
+}
+
 export function toChannelEvent(m: NtfyMessage): ChannelEvent {
   const title = m.title ? sanitize(m.title) : undefined
   return {
-    content: title ? `${title}\n${m.message}` : m.message,
+    content: escapeChannelTags(title ? `${title}\n${m.message}` : m.message),
     meta: {
       topic: m.topic,
       id: m.id,
       ts: new Date(m.time * 1000).toISOString(),
       ...(m.priority != null ? { priority: String(m.priority) } : {}),
-      ...(m.tags?.length ? { tags: sanitizeAttribute(m.tags.join(',')) } : {}),
+      ...(m.tags?.length ? { tags: escapeChannelTags(sanitizeAttribute(m.tags.join(','))) } : {}),
     },
   }
 }
