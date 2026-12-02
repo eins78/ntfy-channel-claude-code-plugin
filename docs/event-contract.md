@@ -84,8 +84,7 @@ also `"`. This prevents a crafted message from:
 **Channel tag text** — `<channel` or `</channel` in any letter case, also with
 the full-width `＜` `／` or letters, or with white space or invisible characters
 in between — is escaped with a backslash after its `<` (`<\channel`,
-`<\/channel`), in the content (title and body) and in `tags`. Claude Code
-writes a closing channel tag it finds in content the same way. So the text of
+`<\/channel`), in the content (title and body) and in `tags`. So the text of
 a message cannot read as the start or end of an event.
 
 Apart from that, the **message body** is *not* character-sanitized — it's the

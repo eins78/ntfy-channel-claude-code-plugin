@@ -68,8 +68,7 @@ function readsAsChannelName(s: string, from: number): boolean {
 }
 
 /** Escape text that reads as a channel tag (`<channel`, `</channel`) by putting a
- *  backslash after its `<`: `<\channel`, `<\/channel`. Claude Code writes a
- *  closing channel tag found in content the same way. Text already escaped is
+ *  backslash after its `<`: `<\channel`, `<\/channel`. Text already escaped is
  *  left as it is, so applying this twice changes nothing. */
 export function escapeChannelTags(s: string): string {
   let out = ''
