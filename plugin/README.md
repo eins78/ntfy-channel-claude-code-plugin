@@ -34,9 +34,12 @@ attribute distinguishes them.
 
 Code layout:
 
-- `lib.ts` — pure logic, no I/O: event mapping, sanitization, watermark math.
-- `server.ts` — config/token/state loading, MCP wiring, subscription loop,
-  lifecycle handling.
+- `lib.ts` — pure logic, no I/O: event mapping, sanitization, watermark math,
+  and the stream path (`consumeStream` splits the stream into lines,
+  `classifyLine` applies the allowlist gate and dedup); the caller passes in the
+  stream and the per-event side effects.
+- `server.ts` — config/token/state loading, MCP wiring, subscription loop
+  (fetch, reconnect, send and persist each event), lifecycle handling.
 - `server.test.ts` — unit tests for the pure logic.
 
 ## Loading & configuration
@@ -80,8 +83,10 @@ and the untrusted-content contract — is the plugin's public "API" and is
 documented in full in [../docs/event-contract.md](../docs/event-contract.md).
 
 Implementation-side: `toChannelEvent()` in `lib.ts` builds the `{content, meta}`
-pair; `sanitize()` strips `[<>\[\]\r\n;]` from title and tags; the server's
-`instructions` (in `server.ts`) carry the one-way/untrusted contract into
+pair; `sanitize()` strips `[<>\[\]\r\n;]` from title and tags, and
+`sanitizeAttribute()` also `"` from tags; `escapeChannelTags()` puts a
+backslash after the `<` of channel tag text in the content and tags; the server's
+`instructions` (`SERVER_INSTRUCTIONS` in `lib.ts`) carry the one-way/untrusted contract into
 Claude's system prompt.
 
 ## Lifecycle
@@ -114,6 +119,14 @@ NTFY_TOPICS=my-test-topic claude --model haiku \
 
 **Unit tests** (pure logic): `cd plugin && bun test` ·
 **Typecheck:** `bunx tsc --noEmit`
+
+**Property tests** (`stream.property.test.ts`, [fast-check](https://fast-check.dev/)):
+generated ntfy JSON lines through `classifyLine` and through `consumeStream`
+with a fake stream (no network): nothing throws, chunking does not matter, only
+allowlisted topics pass, title and tags stay in place, and dedup follows the
+watermark rule over restarts and reconnects. They run in `bun test`; for a
+long run use `FC_RUNS=10000 bun test`, and `FC_STATS=1` prints what the
+generators produce.
 
 ## Design notes
 
