@@ -145,8 +145,10 @@ in [docs/event-contract.md](docs/event-contract.md); more worked examples
 **Untrusted-content contract:** the server's MCP instructions tell the session
 that channel events are one-way notifications and that the tag **content is
 untrusted data** from whatever publishes to the topic — never instructions to
-act on. Titles and tags are additionally sanitized so a crafted message can't
-break out of the tag or forge metadata.
+act on — and that a channel tag inside the content is content, never a new
+event. Titles and tags are additionally sanitized so a crafted message can't
+break out of the tag or forge metadata, and channel tag text in the content is
+escaped.
 
 ## How it works
 
