@@ -70,6 +70,11 @@ identifiers.
 `priority` and `tags` are omitted entirely when absent — don't assume they're
 always there.
 
+**Spool events** (the optional [spool source](configuration.md#spool-source-optional))
+use the same tag. `topic` is the configured spool topic, `id` is the note's ticket,
+`ts` its `created_at` (omitted when the note has none), `tags` its kind, and one extra
+attribute `source="spool"` says the event came from the directory, not from ntfy.
+
 ## Sanitization
 
 `title` and `tags` are sanitized before injection: any of the characters

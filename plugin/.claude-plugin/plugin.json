@@ -1,7 +1,7 @@
 {
   "name": "ntfy-channel",
   "description": "ntfy channel for Claude Code — subscribes to ntfy topics and injects each new message into your running session as a <channel source=\"ntfy\"> event, live. One-way (alerts in, no reply tool): Grafana, CI, webhooks, cron, home automation.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "keywords": ["ntfy", "channel", "mcp", "alerts", "grafana"],
   "author": { "name": "Max Albrecht", "email": "1@178.is" }
 }
