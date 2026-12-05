@@ -112,7 +112,7 @@ const topicSet = new Set(config.topics)
 
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- channels need the low-level Server for raw experimental notifications; McpServer doesn't expose notification()
 const mcp = new Server(
-  { name: 'ntfy', version: '0.1.0' },
+  { name: 'ntfy', version: '0.2.0' },
   {
     capabilities: { experimental: { 'claude/channel': {} } },
     instructions: SERVER_INSTRUCTIONS,
