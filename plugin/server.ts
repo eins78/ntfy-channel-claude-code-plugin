@@ -17,10 +17,16 @@ import {
   parseConfigFile, parseState, resolveConfig,
   type State, type NtfyConfig,
 } from './lib.ts'
+import {
+  resolveSpoolConfig, ticketFromMessage, recordArrival, pruneTickets, parseDoorbellState, seedTickets,
+  toSpoolEvent, type DoorbellState,
+} from './doorbell.ts'
+import { listSpool, readSpoolNote } from './spool.ts'
 
 const STATE_DIR = process.env.NTFY_STATE_DIR ?? join(homedir(), '.claude', 'channels', 'ntfy')
 const CONFIG_FILE = join(STATE_DIR, 'config.json')
 const STATE_FILE = join(STATE_DIR, 'state.json')
+const DOORBELL_FILE = join(STATE_DIR, 'doorbell.json')
 mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 })
 
 function loadConfig(): NtfyConfig {
@@ -70,9 +76,38 @@ function saveState(s: State): void {
   renameSync(tmp, STATE_FILE)
 }
 
+/** The optional spool source (see README "Spool source"); null = off, and then nothing below runs. */
+function loadSpoolConfig() {
+  let fileRaw = ''
+  try { fileRaw = readFileSync(CONFIG_FILE, 'utf8') } catch { /* no config file: env only */ }
+  return resolveSpoolConfig(fileRaw, process.env.NTFY_SPOOL_DIR)
+}
+
+function saveDoorbell(d: DoorbellState): void {
+  const tmp = DOORBELL_FILE + '.tmp'
+  writeFileSync(tmp, JSON.stringify(d) + '\n', { mode: 0o600 })
+  renameSync(tmp, DOORBELL_FILE)
+}
+
+function loadDoorbell(): DoorbellState {
+  let raw = ''
+  try { raw = readFileSync(DOORBELL_FILE, 'utf8') } catch { /* none yet — seed below */ }
+  const existing = parseDoorbellState(raw)
+  if (existing) return existing
+  // First run: notes already in the directory are known, not new — never replay them into the session.
+  const listing = spoolCfg ? listSpool(spoolCfg) : { files: [] }
+  const names = 'files' in listing ? listing.files.map(f => f.ticket) : []
+  const seeded: DoorbellState = { v: 1, heartbeat: 0, tickets: seedTickets(names, Date.now()) }
+  saveDoorbell(seeded)
+  process.stderr.write(`ntfy channel: spool source seeded with ${names.length} existing notes\n`)
+  return seeded
+}
+
 const config = loadConfig()
+const spoolCfg = loadSpoolConfig()
 const token = loadToken(config.tokenKeychainAccount)
 let state = loadState()
+let door: DoorbellState = spoolCfg ? loadDoorbell() : { v: 1, heartbeat: 0, tickets: {} }
 const topicSet = new Set(config.topics)
 
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- channels need the low-level Server for raw experimental notifications; McpServer doesn't expose notification()
@@ -107,6 +142,24 @@ setInterval(() => {
   if (process.ppid !== bootPpid || process.stdin.destroyed || process.stdin.readableEnded) shutdown()
 }, 5000).unref()
 
+/** Record a ticket's arrival in memory at once (so the other source, arriving while this one
+ *  sends, sees it) and write the file. `undo` takes the record back when the send fails. */
+function claimTicket(ticket: string, source: 'ntfy' | 'spool', createdMs: number | null): { deliver: boolean; undo: () => void } {
+  const before = door.tickets
+  const r = recordArrival(before, ticket, source, Date.now(), createdMs)
+  door = { ...door, tickets: r.tickets }
+  saveDoorbell(door)
+  return {
+    deliver: r.deliver,
+    undo: () => {
+      const rest = Object.fromEntries(Object.entries(door.tickets).filter(([k]) => k !== ticket))
+      const prev = before[ticket]
+      door = { ...door, tickets: prev === undefined ? rest : { ...rest, [ticket]: prev } }
+      saveDoorbell(door)
+    },
+  }
+}
+
 // --- subscription loop -------------------------------------------------------
 async function subscribe(): Promise<void> {
   const topics = config.topics.join(',')
@@ -120,9 +173,14 @@ async function subscribe(): Promise<void> {
       // this I/O boundary so the reader (and each chunk) is Uint8Array, not any.
       // Line splitting, the allowlist gate and watermark dedup live in lib.ts
       // (consumeStream / classifyLine); this callback does the I/O per event.
-      await consumeStream(res.body as ReadableStream<Uint8Array>, topicSet, () => state, async ({ event, next }) => {
+      await consumeStream(res.body as ReadableStream<Uint8Array>, topicSet, () => state, async ({ message, event, next }) => {
         attempt = 0                                    // healthy stream — reset backoff
-        await mcp.notification({ method: 'notifications/claude/channel', params: event })
+        // With the spool source on, a note that the spool source already sent is not sent again.
+        const ticket = ticketFromMessage(message, spoolCfg)
+        const claim = ticket === null ? null : claimTicket(ticket, 'ntfy', null)
+        if (claim === null || claim.deliver) {
+          try { await mcp.notification({ method: 'notifications/claude/channel', params: event }) } catch (err) { claim?.undo(); throw err }
+        }
         state = next
         saveState(state)
       })
@@ -137,3 +195,52 @@ async function subscribe(): Promise<void> {
   }
 }
 void subscribe()
+
+// --- spool source (optional): one event per new note file ---------------------------
+// Polls the directory once a second. The heartbeat in doorbell.json is the time of the last
+// scan that could list the directory; a monitor reads it.
+const SCAN_EVERY_MS = 1000
+const HEARTBEAT_EVERY_MS = 15_000
+const warned = new Set<string>()
+function warnOnce(key: string, msg: string): void {
+  if (warned.has(key)) return
+  warned.add(key)
+  process.stderr.write(`ntfy channel: ${msg}\n`)
+}
+
+async function scanSpool(): Promise<void> {
+  if (!spoolCfg) return
+  const listing = listSpool(spoolCfg)
+  if ('error' in listing) { warnOnce(`dir:${listing.error}`, `spool directory unreadable (${listing.error})`); return }
+  for (const f of listing.files) {
+    const had = door.tickets[f.ticket]
+    if (had !== undefined && (had.spool !== undefined || had.first === 'seed')) continue  // already counted
+    const r = readSpoolNote(spoolCfg, f)
+    if (r.kind === 'skip') { warnOnce(`file:${f.fileName}`, `spool file ${f.fileName} skipped (${r.reason})`); continue }
+    const claim = claimTicket(f.ticket, 'spool', r.note.createdMs)
+    if (!claim.deliver) continue
+    try {
+      await mcp.notification({ method: 'notifications/claude/channel', params: toSpoolEvent(r.note, spoolCfg, f.fileName) })
+    } catch (err) {
+      claim.undo()                                     // not sent: the next scan tries again
+      process.stderr.write(`ntfy channel: spool event for ${f.ticket} not sent (${String(err)}) — retrying\n`)
+      return
+    }
+  }
+  const now = Date.now()
+  if (now - door.heartbeat >= HEARTBEAT_EVERY_MS) {
+    door = { v: 1, heartbeat: now, tickets: pruneTickets(door.tickets, now) }
+    saveDoorbell(door)
+  }
+}
+
+if (spoolCfg) {
+  process.stderr.write(`ntfy channel: spool source on (${spoolCfg.dir}, topic ${spoolCfg.topic})\n`)
+  let scanning = false
+  setInterval(() => {
+    if (scanning || shuttingDown) return
+    scanning = true
+    scanSpool().catch((err: unknown) => { process.stderr.write(`ntfy channel: spool scan failed: ${String(err)}\n`) })
+      .finally(() => { scanning = false })
+  }, SCAN_EVERY_MS)
+}

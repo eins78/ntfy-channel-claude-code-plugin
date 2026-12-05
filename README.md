@@ -165,6 +165,11 @@ escaped.
 - Dropped connections reconnect with linear backoff (capped at 30 s), resuming
   from the watermark.
 
+- **Optional spool source**: with `spool.dir` set, the server also watches a
+  directory for new note files and sends each as the same kind of event, once
+  per ticket even when ntfy delivers it too. Off by default; see
+  [`docs/configuration.md`](docs/configuration.md#spool-source-optional).
+
 Full internals — injection mapping, state semantics, lifecycle handling — are
 in [`plugin/README.md`](plugin/README.md).
 

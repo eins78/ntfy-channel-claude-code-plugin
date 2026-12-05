@@ -41,6 +41,11 @@ Code layout:
 - `server.ts` — config/token/state loading, MCP wiring, subscription loop
   (fetch, reconnect, send and persist each event), lifecycle handling.
 - `server.test.ts` — unit tests for the pure logic.
+- `doorbell.ts` / `spool.ts` — the optional spool source: pure logic (note parsing, event
+  mapping, one-event-per-ticket bookkeeping) and the directory I/O. Tests:
+  `doorbell.test.ts`, `spool.test.ts`, and `server.spool.test.ts` (the real server over stdio
+  against a fake ntfy and a temp directory). User docs:
+  [../docs/configuration.md](../docs/configuration.md#spool-source-optional).
 
 ## Loading & configuration
 
