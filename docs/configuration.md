@@ -51,6 +51,15 @@ The list of ntfy topics to subscribe to. This field does double duty:
 At least one topic is required. If `topics` is empty (and `NTFY_TOPICS` is
 unset), the server prints an error and exits.
 
+### `spool` (optional)
+
+A second way in besides ntfy: a directory your own tooling writes JSON note files
+into. Off unless `dir` is set. See [Spool source](#spool-source-optional) below.
+
+```json
+{ "spool": { "dir": "/path/to/spool/cur", "topic": "alerts", "titles": { "note": "NOTE" } } }
+```
+
 ## Environment overrides
 
 Every config field can be overridden by an environment variable — handy for
@@ -62,6 +71,7 @@ testing or for running the standalone poller without touching your config file.
 | `NTFY_TOPICS` | `topics` | comma-separated topic list |
 | `NTFY_TOKEN` | — | bearer token (skips the keychain entirely) |
 | `NTFY_STATE_DIR` | — | state/config directory (default `~/.claude/channels/ntfy`) |
+| `NTFY_SPOOL_DIR` | `spool.dir` | spool directory to watch; set to empty to switch the source off |
 
 `NTFY_TOPICS` is split on commas and trimmed, e.g. `NTFY_TOPICS=alerts,ci`.
 
@@ -178,6 +188,55 @@ seeded to *now* and nothing is injected — so ntfy's server-side message cache
 
 To reset the channel (forget everything and re-seed on next start), stop the
 session and delete `state.json`.
+
+## Spool source (optional)
+
+For notes that already sit on the same machine as the session, a local source can
+ring the session without a ntfy round trip. Set `spool.dir` (an absolute path) and the
+server watches that directory, once a second, for new `<ticket>.json` files and sends
+each into the session as a `claude/channel` event, **in the same shape as the ntfy
+event** for that note. With `spool.dir` unset nothing of this runs and the plugin
+behaves as before.
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `dir` | — (off) | absolute path of the directory to watch |
+| `topic` | `spool` | the `topic` attribute of these events, and the ntfy topic whose messages count as the same notes |
+| `titles` | `{}` | event title per note `kind`; `"*"` is the fallback, then the kind itself |
+| `maxBytes` | 262144 | largest note file read; a larger file is skipped (one line on stderr) |
+
+**What a note file is.** One JSON object per file, named `<ticket>.json`, with
+`ticket` (equal to the file name), `kind` (string), and optionally `project`,
+`created_at` (ISO time), `text` and, for `kind: "answer"`, `answer: { ask, choice[] }`.
+A file whose `ticket` differs from its name is ignored. The event content is the title,
+then the lines `ticket:`, `kind:`, `project:`, `file:`, `sig:`, an optional `answer:`
+and `text:` (first 300 characters), with the same escaping as every event. The `sig:`
+line always reads `not checked by the doorbell`: **the source verifies nothing**, it
+only rings. Whoever acts on a note must check it themselves, as with a ntfy event.
+
+**Safety.** Only regular files directly in the directory are read: no symlink (the
+directory itself too), no FIFO, nothing larger than `maxBytes`, no name outside
+`[A-Za-z0-9._:-]`, no path. The directory should be writable only by you.
+
+**One event per ticket.** If a ticket arrives from both sources (a ntfy message on
+`topic` whose body has a `ticket: <id>` line, and the file), the session gets the
+first one only. The state file `<NTFY_STATE_DIR>/doorbell.json` records, per ticket,
+which source came first and when each source delivered it (ms since epoch, plus the
+note's own `created` time), for 14 days:
+
+```json
+{ "v": 1, "heartbeat": 1796477700000,
+  "tickets": { "2026-12-05T13:25:37.125Z-405574e9": { "first": "spool", "created": 1796477137125, "spool": 1796477138020, "ntfy": 1796477138410 } } }
+```
+
+`heartbeat` is the time of the last scan that could list the directory (written at
+most every 15 s): a monitor can alert when it goes stale. On the first start with the
+source on, the notes already in the directory are recorded as `"first": "seed"` and
+are not sent. Both sources use the same trust level: a ntfy message that names a
+ticket before its file exists is delivered like any ntfy message, and the file's
+own event is then suppressed.
+
+**Restart needed.** The config is read at start, like the topics.
 
 ## See also
 
